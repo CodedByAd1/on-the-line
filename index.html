@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>On the Line</title>
+<meta name="claude:search" content="On the Line is a 3D scroll story that teaches people to spot a fake delivery text, a QR code payment trick, a call that asks for an OTP, a job offer that asks for money first and a cloned voice that sounds like family. A phone frozen into snow is a fishing hole; you follow a red line down into the sea, play a small tin fish, and turn over the parts of each scam message that look wrong. Each scam ends with a short checklist to copy for family. The whole site can be read in English or Hindi, and has sound effects and quiet music that you can turn on. A scam awareness, UPI fraud, OTP fraud, job fraud, AI voice cloning and phishing training game.">
+<meta name="description" content="Someone is fishing for you. Learn to spot a fake delivery text, a QR code trick, an OTP call, a fake job offer and a cloned voice by touching the parts that look wrong. In English and Hindi.">
+<!-- What WhatsApp and others show when the link is shared. They need the full address, so change it here if the site moves. -->
+<meta property="og:type" content="website">
+<meta property="og:title" content="On the Line: can you spot the scam?">
+<meta property="og:description" content="Five common phone scams, and what gives each one away. Free, in English and Hindi.">
+<meta property="og:url" content="https://on-the-line-beta.vercel.app/">
+<meta property="og:image" content="https://on-the-line-beta.vercel.app/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A phone frozen in snow with a red fishing line going down through its screen, beside the words On the Line">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M18 3v17a6 6 0 0 1-12 0v-3' fill='none' stroke='%23e5432a' stroke-width='4' stroke-linecap='round'/></svg>">
+<style>
+@font-face { font-family: "Anek Latin"; src: url(fonts/anek-latin.woff2) format("woff2"); font-weight: 100 800; font-stretch: 75% 125%; font-display: swap; }
+@font-face { font-family: "Anek Latin"; src: url(fonts/anek-latin-ext.woff2) format("woff2"); font-weight: 100 800; font-stretch: 75% 125%; font-display: swap; unicode-range: U+20B9; }
+/* Hindi, under the same name, so everything painted in 3D finds it too. It is only downloaded once Hindi is on the page. */
+@font-face { font-family: "Anek Latin"; src: url(fonts/anek-devanagari.woff2) format("woff2"); font-weight: 100 800; font-display: swap; unicode-range: U+0900-097F, U+200C-200D, U+25CC; }
+:root { --cream: #f6ecd6; --ink: #0f2b29; --red: #e5432a; --sea: #062322; --ease: cubic-bezier(.2, .7, .2, 1); color-scheme: light; }
+* { box-sizing: border-box; }
+html { background: #dfe7ec; }
+body { margin: 0; color: var(--ink); font: 500 18px/1.5 "Anek Latin", system-ui, sans-serif; overflow-x: clip; }
+body.locked { overflow: hidden; }
+canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+#track { height: 600vh; }
+main { padding-bottom: 100vh; }
+h1, h2, p, ol, ul { margin: 0; }
+
+/* The title is dug into the snow. This one shows while that loads, and stays for screen readers. */
+h1 { position: fixed; inset: 0; display: grid; place-content: center; font-size: clamp(40px, 9vw, 96px); font-weight: 700; font-stretch: 125%; line-height: 1; color: #b4c4cf; transition: opacity .5s var(--ease); pointer-events: none; }
+.ready h1 { opacity: 0; }
+
+#bar { position: fixed; z-index: 1; top: 8px; right: clamp(8px, 2vw, 24px); display: flex; gap: 8px; }
+#bar button { display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 44px; min-height: 44px; padding: 0 12px; border-radius: 12px; background: #ffffff99; transition: background-color .15s var(--ease); }
+#bar button:hover { background: #fff; }
+.under #bar button, .flat #bar button { background: #0f3f3cb3; color: var(--cream); }
+.under #bar button:hover, .flat #bar button:hover { background: #17524e; }
+#bar svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+[aria-pressed=false] .waves, [aria-pressed=true] .mute { display: none; }
+#lang[lang=hi] { font-family: "Nirmala UI", "Noto Sans Devanagari", "Kohinoor Devanagari", sans-serif; } /* saves an English reader the Hindi font */
+
+/* What this is, under the title. On a wide screen main.js puts it where the title ends. */
+#intro { position: fixed; visibility: hidden; opacity: 0; width: min(38vw, 560px); transition: opacity .4s var(--ease), visibility .4s; }
+#intro.on { visibility: visible; opacity: 1; }
+#intro p { font-size: 20px; line-height: 1.4; text-wrap: pretty; }
+#intro p + p { margin-top: 4px; font-size: 16px; color: #3d5a5c; }
+#intro .plain { min-height: 44px; padding: 0; }
+
+#about { width: min(880px, 100vw - 32px); max-height: min(85vh, 900px); padding: 0 clamp(20px, 4vw, 40px) clamp(20px, 4vw, 40px); border: 0; border-radius: 20px; background: var(--cream); color: var(--ink); }
+#about::backdrop { background: #062322b3; }
+body:has(#about[open]) { overflow: hidden; }
+#about header { position: sticky; top: 0; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 20px 0 12px; background: var(--cream); }
+#about h2 { font-size: clamp(22px, 3.6vw, 40px); line-height: 1.1; outline: 0; }
+#about header .solid { flex: none; }
+#about h3 { margin: 0 0 4px; font-size: 20px; line-height: 1.3; }
+#about p, #about li { max-width: 62ch; }
+#about ul, #about ol { padding-left: 1.2em; }
+#about .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 24px 40px; margin: 8px 0 24px; }
+#about a { color: inherit; text-underline-offset: 3px; }
+#about .solid { background: var(--ink); color: #fff; }
+#about .solid:hover { background: #1b4542; }
+
+.hint, .caption { position: fixed; pointer-events: none; opacity: 0; transition: opacity .4s var(--ease); }
+.hint { left: 0; right: 0; bottom: 76px; text-align: center; font-weight: 600; }
+.caption { left: clamp(20px, 6vw, 96px); bottom: 16vh; max-width: 9.5em; font-size: clamp(36px, 5.6vw, 80px); font-weight: 700; line-height: 1; letter-spacing: -.01em; text-wrap: balance; }
+.high { bottom: auto; top: 34vh; }
+.sea { color: var(--cream); }
+.on { opacity: 1; }
+
+button { font: inherit; font-weight: 600; color: inherit; cursor: pointer; border: 0; background: none; }
+:focus-visible { outline: 3px solid var(--red); outline-offset: 3px; border-radius: 8px; }
+.under :focus-visible { outline-color: #ffd166; }
+.under #spots :focus-visible { outline-color: var(--ink); } /* the boards are pale */
+#skip { position: fixed; left: 50%; bottom: 16px; translate: -50% 0; min-height: 44px; padding: 0 16px; border-radius: 12px; background: var(--cream); color: var(--ink); }
+
+/* Real buttons, laid over the phrases of the 3D message every frame */
+#spots button { position: fixed; left: 0; top: 0; padding: 0; border-radius: 10px; touch-action: manipulation; }
+#spots .rub { touch-action: none; }
+
+#panel { position: fixed; color: var(--cream); }
+#panel h2 { font-size: clamp(30px, 3.6vw, 52px); font-weight: 700; line-height: 1.04; letter-spacing: -.01em; text-wrap: balance; outline: 0; }
+#panel section > * + * { margin-top: 16px; }
+#why { min-height: 9em; }
+#why strong { display: block; font-size: 22px; line-height: 1.25; margin-bottom: 4px; overflow-wrap: anywhere; }
+#count { font-variant-numeric: tabular-nums; font-weight: 600; }
+#panel ol, #panel ul { padding-left: 1.2em; }
+#panel li + li { margin-top: 8px; }
+.solid { min-height: 52px; padding: 0 24px; border-radius: 12px; background: var(--cream); color: var(--ink); transition: background-color .15s var(--ease); }
+.solid:hover { background: #fff; }
+.plain { min-height: 52px; padding: 0 8px; text-decoration: underline; text-underline-offset: 4px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px 16px; }
+.above #panel { color: var(--ink); }
+.above .solid { background: var(--ink); color: #fff; }
+.above .solid:hover { background: #1b4542; }
+[hidden] { display: none !important; }
+
+@media (min-aspect-ratio: 1/1) {
+  #panel { left: clamp(24px, 6vw, 96px); top: 50%; translate: 0 -50%; width: min(29vw, 420px); max-height: 100vh; overflow-y: auto; }
+}
+@media (min-aspect-ratio: 1/1) and (max-height: 620px) { body { font-size: 16px; } #panel { width: 33vw; } #why { min-height: 0; } #panel section > * + * { margin-top: 8px; } #panel li + li { margin-top: 4px; } .solid, .plain { min-height: 44px; } }
+@media (max-height: 480px) { .hint, #intro p + p { display: none; } #intro { width: 450px; } #intro p { font-size: 16px; } }
+@media (max-aspect-ratio: 1/1) {
+  body { font-size: 16px; line-height: 1.4; }
+  #panel { left: 0; right: 0; bottom: 0; max-height: 60vh; overflow-y: auto; padding: 32px 20px 20px; background: linear-gradient(transparent, var(--sea) 32px); }
+  .above #panel { background: linear-gradient(transparent, #eef2f5 32px); }
+  .high { top: 10vh; }
+  #panel h2 { font-size: 28px; }
+  #panel section > * + * { margin-top: 8px; }
+  #why { min-height: 7.6em; }
+  #why strong { font-size: 18px; }
+  .solid { padding: 0 18px; }
+}
+@media (max-aspect-ratio: 1/1) {
+  #intro { left: 20px; right: 20px; bottom: 112px; width: auto; text-align: center; }
+  #intro p { font-size: 17px; }
+}
+@media (max-aspect-ratio: 1/1) and (max-height: 760px) { .hint, #intro p + p { display: none; } #intro { bottom: 64px; } #intro p { font-size: 16px; } }
+@media (max-width: 600px) { #bar { top: 4px; right: 4px; gap: 4px; } #bar button { padding: 0 6px; font-size: 14px; } #sound span { /* small, so they stay clear of the QR code */ position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+/* Hindi letters hang from a line and carry marks above and below it, so they need more room and no squeezing. */
+:lang(hi) :is(h1, .caption, #panel h2, #about h2) { line-height: 1.25; letter-spacing: 0; }
+:lang(hi) #panel h2 { padding-top: .15em; }
+/* Short phones: an explanation takes the place of the lead, so the panel stays clear of the message. */
+@media (max-aspect-ratio: 1/1) and (max-height: 720px) {
+  #panel h2 { font-size: 24px; }
+  #why:empty { min-height: 0; }
+  #lead:has(+ #why:not(:empty)):has(~ #cut[hidden]) { display: none; }
+}
+/* No 3D available: the advice still reads as a page. */
+.flat { background: var(--sea); min-height: 100vh; }
+.flat h1 { position: static; opacity: 1; color: var(--cream); padding: 48px 24px 0; place-content: start; }
+.flat #track, .flat .hint, .flat .caption, .flat #skip, .flat #sound, .flat canvas { display: none; }
+.flat #intro { position: static; visibility: visible; opacity: 1; width: auto; max-width: 640px; padding: 16px 24px 0; text-align: start; color: var(--cream); }
+.flat #intro p + p { color: inherit; }
+.flat main { padding: 0; }
+.flat #panel { position: static; translate: none; width: auto; max-width: 640px; max-height: none; padding: 24px; background: none; }
+.flat section + section { margin-top: 40px; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<canvas id="view" aria-hidden="true"></canvas>
+<div id="bar">
+  <button id="lang"></button>
+  <button id="sound" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 7.5v5h3l4 3.5v-12l-4 3.5z"/><path class="waves" d="M13 7.5a3.5 3.5 0 0 1 0 5M15.4 5a7 7 0 0 1 0 10"/><path class="mute" d="m13.2 7.8 4.4 4.4m0-4.4-4.4 4.4"/></svg><span data-w="sound">Sound</span></button>
+</div>
+<main>
+  <h1 data-w="title">On the Line</h1>
+  <div id="intro" data-from="-1" data-to=".05">
+    <p data-w="intro">Learn to spot five common phone scams. Follow the red line down, and touch what looks wrong in each message.</p>
+    <p data-w="free">Free, in English and Hindi. Nothing to sign up for.</p>
+    <button class="plain" id="more" aria-haspopup="dialog" data-w="about">About this site</button>
+  </div>
+  <div id="track"></div>
+  <div id="deeper"></div>
+  <p class="caption high" data-from=".07" data-to=".15" data-w="c1">Someone is fishing for you</p>
+  <p class="caption sea" data-from=".5" data-to=".64" data-w="c2">They don’t break into your phone</p>
+  <p class="caption sea" data-from=".7" data-to=".84" data-w="c3">They wait for you to bite</p>
+  <p class="caption sea" data-from="1.12" data-to="1.34" data-w="c4">The next bait is money</p>
+  <p class="caption high sea" style="max-width: 6em" data-from="1.44" data-to="1.7" data-w="c5">First they send you ₹5</p>
+  <p class="caption sea" style="max-width: 6em" data-from="2.12" data-to="2.34" data-w="c6">This one has a voice</p>
+  <p class="caption high sea" style="max-width: 6em" data-from="2.44" data-to="2.7" data-w="c7">It sounds just like your bank</p>
+  <p class="caption sea" style="max-width: 6em" data-from="3.12" data-to="3.34" data-w="c8">The next one is hiring</p>
+  <p class="caption high sea" style="max-width: 6em" data-from="3.44" data-to="3.7" data-w="c9">No interview needed</p>
+  <p class="caption sea" style="max-width: 6em" data-from="4.12" data-to="4.34" data-w="c10">The last bait knows you</p>
+  <p class="caption high sea" style="max-width: 6em" data-from="4.44" data-to="4.7" data-w="c11">It sounds like family</p>
+  <p class="hint" data-from="-1" data-to=".05" data-w="hint">Scroll to follow the line</p>
+  <button id="skip" data-w="skip">Skip to the message</button>
+
+  <div id="spots" role="group" aria-label="The message" hidden></div>
+
+  <div id="panel" hidden>
+    <section data-panel="look">
+      <h2 tabindex="-1"></h2>
+      <p id="lead"></p>
+      <div id="why" aria-live="polite"></div>
+      <p id="count"></p>
+      <button class="solid" id="cut" hidden></button>
+    </section>
+    <section data-panel="hooked" hidden>
+      <h2 tabindex="-1" data-w="hooked">You took the bait</h2>
+      <p id="what"></p>
+      <ul id="lost"></ul>
+      <button class="solid" id="retry" data-w="retry">Back in the water</button>
+    </section>
+    <section data-panel="free" hidden>
+      <h2 tabindex="-1"></h2>
+      <p id="when"></p>
+      <ol id="advice"></ol>
+      <div class="row"><button class="solid" id="down" data-w="down">Follow the line down</button><button class="solid" id="copy" data-w="copy">Copy for family</button><button class="plain" id="again" data-w="again">Start again</button></div>
+    </section>
+  </div>
+</main>
+<dialog id="about" aria-labelledby="about-title">
+  <header><h2 id="about-title" tabindex="-1" autofocus data-w="aboutTitle">About this site</h2><button class="solid" id="less" data-w="close">Close</button></header>
+  <div class="cols">
+    <p data-w="aboutWhat">Scammers fish for people. They throw out a bait, such as a delivery text or a job offer, and wait for someone to bite. Here you are the fish. You meet five of their baits, find what is wrong with each one, and cut the line.</p>
+    <section><h3 data-w="helpTitle">Already lost money?</h3><p data-w="help">Call your bank now. In India, also call 1930 or report it at cybercrime.gov.in.</p></section>
+    <section><h3 data-w="learnTitle">What you will learn</h3><ul id="baits"></ul></section>
+    <section><h3 data-w="playTitle">How to play</h3><ol><li data-w="play1">Scroll along the red line to the next bait.</li><li data-w="play2">Touch every part that looks wrong, and read why.</li><li data-w="play3">Found them all? Cut the bait loose, and copy the advice for your family.</li></ol></section>
+    <section><h3 data-w="whoTitle">Who it is for</h3><p data-w="who">Anyone with a phone. Try it yourself, then show it to your parents and grandparents. UPI and the 1930 helpline are for India, and the rest of the advice works anywhere.</p></section>
+    <section><h3 data-w="fromTitle">Where the advice comes from</h3><ul>
+      <li><a data-w="from1" target="_blank" rel="noopener" href="https://www.rbi.org.in/commonperson/Upload/english/Content/PDFs/English%20BEAWARE.pdf">Reserve Bank of India: the BE(A)WARE booklet</a></li>
+      <li><a data-w="from2" target="_blank" rel="noopener" href="https://cyber.delhipolice.gov.in/Jobfraudcallcentre.html">Delhi Police: job fraud</a></li>
+      <li><a data-w="from3" target="_blank" rel="noopener" href="https://www.ftc.gov/news-events/news/press-releases/2025/04/new-ftc-data-show-top-text-message-scams-2024-overall-losses-text-scams-hit-470-million">FTC, United States: top text message scams</a></li>
+      <li><a data-w="from4" target="_blank" rel="noopener" href="https://consumer.ftc.gov/consumer-alerts/2023/03/scammers-use-ai-enhance-their-family-emergency-schemes">FTC, United States: cloned voices and family emergencies</a></li>
+      <li><a data-w="from5" target="_blank" rel="noopener" href="https://www.thequint.com/news/webqoof/ai-voice-cloning-scam-fraud-safety-and-awareness">The Quint: the secret family word</a></li>
+    </ul><p data-w="fromNote"></p></section>
+  </div>
+  <p data-w="made">Every message, name and number in the game is made up. Nothing you do here is sent anywhere.</p>
+</dialog>
+<script type="module" src="main.js"></script>
+</body>
+</html>
